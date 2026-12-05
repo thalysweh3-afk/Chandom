@@ -1,0 +1,140 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#080b14">
+  <meta name="description" content="Marshall AI - Assistente autônomo de pesquisa, aprendizado, ferramentas e criação.">
+
+  <title>Marshall AI</title>
+
+  <link rel="manifest" href="/manifest.json">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="icon" href="/icon">
+</head>
+
+<body>
+  <div id="app">
+
+    <!-- TELA INICIAL -->
+    <section id="welcome-screen" class="screen welcome-screen">
+      <div class="welcome-content">
+
+        <div class="brand-symbol" aria-hidden="true">
+          M
+        </div>
+
+        <h1>MARSHALL AI</h1>
+
+        <p class="version-label">
+          ASSISTENTE AUTÔNOMO · VERSÃO 0.1
+        </p>
+
+        <p class="welcome-description">
+          Pesquisa, aprendizado, ferramentas e criação.
+        </p>
+
+        <button id="start-button" class="primary-button">
+          Começar
+        </button>
+
+        <button id="check-update-button" class="secondary-button">
+          Verificar atualização
+        </button>
+
+        <p class="update-notice">
+          O aplicativo verificará atualizações quando estiver conectado.
+        </p>
+
+        <p class="footer-version">
+          Marshall AI v0.1
+        </p>
+
+      </div>
+    </section>
+
+    <!-- APLICATIVO PRINCIPAL -->
+    <section id="main-screen" class="screen main-screen" hidden>
+
+      <header class="app-header">
+        <div class="header-brand">
+          <div class="small-brand-symbol">M</div>
+          <div>
+            <strong>MARSHALL AI</strong>
+            <span>Assistente autônomo</span>
+          </div>
+        </div>
+
+        <button id="menu-button" class="icon-button" aria-label="Abrir menu">
+          ☰
+        </button>
+      </header>
+
+      <main class="main-content">
+
+        <div id="chat-view" class="view">
+          <div class="chat-welcome">
+            <h2>Olá! Eu sou Marshall.</h2>
+            <p>
+              Estou pronto para pesquisar, aprender,
+              analisar ideias e ajudar você a criar.
+            </p>
+          </div>
+
+          <div id="chat-messages" class="chat-messages"
+               aria-live="polite">
+          </div>
+
+          <form id="chat-form" class="chat-form">
+            <textarea
+              id="message-input"
+              placeholder="Converse com Marshall..."
+              rows="1"
+              maxlength="6000"
+              aria-label="Digite sua mensagem"
+            ></textarea>
+
+            <button type="submit" id="send-button">
+              Enviar
+            </button>
+          </form>
+        </div>
+
+        <!-- CENTRAL DE ENGENHARIA -->
+        <section id="code-lab-view" class="view" hidden>
+          <h2>MARSHALL CODE LAB</h2>
+          <p>Central de Engenharia Autônoma</p>
+
+          <div class="lab-panel">
+            <h3>Área de desenvolvimento</h3>
+            <p>
+              Aqui serão organizados códigos, atualizações,
+              diagnósticos, testes e versões do projeto.
+            </p>
+
+            <div id="code-editor-area">
+              <p>Nenhum código carregado.</p>
+            </div>
+          </div>
+        </section>
+
+      </main>
+
+      <nav class="bottom-navigation">
+        <button id="chat-nav-button" class="nav-button active">
+          Conversar
+        </button>
+
+        <button id="code-nav-button" class="nav-button">
+          CODE LAB
+        </button>
+      </nav>
+
+    </section>
+
+  </div>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>
