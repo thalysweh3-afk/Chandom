@@ -11,6 +11,66 @@ app.get("/api/health", (c) => {
   });
 });
 
+// Teste de conexão com o GitHub
+app.get("/api/github/test", async (c) => {
+  const token = c.env.GITHUB_TOKEN;
+
+  if (!token) {
+    return c.json({
+      ok: false,
+      connected: false,
+      error: "Segredo GITHUB_TOKEN não encontrado."
+    }, 503);
+  }
+
+  try {
+    const response = await fetch(
+      "https://api.github.com/repos/thalysweh3-afk/Chandom/contents/package.json",
+      {
+        method: "GET",
+        headers: {
+          "Accept": "application/vnd.github+json",
+          "Authorization": `Bearer ${token}`,
+          "X-GitHub-Api-Version": "2022-11-28"
+        }
+      }
+    );
+
+    if (!response.ok) {
+      return c.json({
+        ok: false,
+        connected: false,
+        status: response.status,
+        error: response.status === 401
+          ? "Token inválido ou expirado."
+          : response.status === 403
+          ? "Token sem permissão suficiente."
+          : response.status === 404
+          ? "Repositório ou arquivo não encontrado, ou sem acesso."
+          : "O GitHub recusou a solicitação."
+      }, 502);
+    }
+
+    const file = await response.json();
+
+    return c.json({
+      ok: true,
+      connected: true,
+      repository: "thalysweh3-afk/Chandom",
+      test: "Leitura de package.json",
+      fileFound: file.name === "package.json",
+      message: "Marshall AI conseguiu acessar o GitHub."
+    });
+
+  } catch (error) {
+    return c.json({
+      ok: false,
+      connected: false,
+      error: "Falha na comunicação com o GitHub."
+    }, 502);
+  }
+});
+
 app.post("/api/chat", async (c) => {
   const apiKey = c.env.OPENAI_API_KEY;
 
