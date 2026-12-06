@@ -3,138 +3,203 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#080b14">
-  <meta name="description" content="Marshall AI - Assistente autônomo de pesquisa, aprendizado, ferramentas e criação.">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#08060e">
+  <meta name="description" content="Marshall AI — Seu assistente inteligente e ambiente de desenvolvimento.">
 
   <title>Marshall AI</title>
 
   <link rel="manifest" href="/manifest.json">
-  <link rel="stylesheet" href="/styles.css">
   <link rel="icon" href="/icon">
+  <link rel="stylesheet" href="/styles.css">
+
+  <script src="/app.js" defer></script>
 </head>
 
 <body>
-  <div id="app">
+  <div class="app-shell">
 
-    <!-- TELA INICIAL -->
-    <section id="welcome-screen" class="screen welcome-screen">
-      <div class="welcome-content">
-
-        <div class="brand-symbol" aria-hidden="true">
-          M
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-symbol">M</div>
+        <div>
+          <h1>Marshall AI</h1>
+          <p>Sempre evoluindo. Sempre com você.</p>
         </div>
-
-        <h1>MARSHALL AI</h1>
-
-        <p class="version-label">
-          ASSISTENTE AUTÔNOMO · VERSÃO 0.1
-        </p>
-
-        <p class="welcome-description">
-          Pesquisa, aprendizado, ferramentas e criação.
-        </p>
-
-        <button id="start-button" class="primary-button">
-          Começar
-        </button>
-
-        <button id="check-update-button" class="secondary-button">
-          Verificar atualização
-        </button>
-
-        <p class="update-notice">
-          O aplicativo verificará atualizações quando estiver conectado.
-        </p>
-
-        <p class="footer-version">
-          Marshall AI v0.1
-        </p>
-
       </div>
-    </section>
 
-    <!-- APLICATIVO PRINCIPAL -->
-    <section id="main-screen" class="screen main-screen" hidden>
+      <div class="top-actions">
+        <span id="system-status" class="status-pill">
+          <span class="status-dot"></span>
+          Verificando sistema
+        </span>
+        <button id="notifications-button" class="icon-button" aria-label="Notificações">♧</button>
+      </div>
+    </header>
 
-      <header class="app-header">
-        <div class="header-brand">
-          <div class="small-brand-symbol">M</div>
-          <div>
-            <strong>MARSHALL AI</strong>
-            <span>Assistente autônomo</span>
-          </div>
+    <div class="workspace">
+
+      <aside class="sidebar">
+        <nav class="navigation" aria-label="Menu principal">
+          <button class="nav-button active" data-view="home-view">⌂ <span>Início</span></button>
+          <button class="nav-button" data-view="code-view">&lt;/&gt; <span>CODE LAB</span></button>
+          <button class="nav-button" data-view="maintenance-view">⚒ <span>Manutenção</span></button>
+          <button class="nav-button" data-view="settings-view">⚙ <span>Configurações</span></button>
+          <button class="nav-button" data-view="about-view">ⓘ <span>Sobre</span></button>
+        </nav>
+
+        <div class="sidebar-footer">
+          <strong>MARSHALL AI</strong>
+          <p>Você sonha. Eu construo.</p>
         </div>
-
-        <button id="menu-button" class="icon-button" aria-label="Abrir menu">
-          ☰
-        </button>
-      </header>
+      </aside>
 
       <main class="main-content">
 
-        <div id="chat-view" class="view">
-          <div class="chat-welcome">
-            <h2>Olá! Eu sou Marshall.</h2>
-            <p>
-              Estou pronto para pesquisar, aprender,
-              analisar ideias e ajudar você a criar.
-            </p>
+        <section id="home-view" class="view active">
+          <div class="welcome-panel">
+            <span class="eyebrow">SEU CENTRO DE COMANDO</span>
+            <h2>Olá! 👋</h2>
+            <p>O que vamos construir hoje?</p>
           </div>
 
-          <div id="chat-messages" class="chat-messages"
-               aria-live="polite">
+          <div class="shortcut-grid">
+            <button class="shortcut-card" data-view="chat-view">
+              <span class="shortcut-icon">✦</span>
+              <strong>Conversar comigo</strong>
+              <small>Abra o assistente</small>
+            </button>
+
+            <button class="shortcut-card" data-view="code-view">
+              <span class="shortcut-icon">&lt;/&gt;</span>
+              <strong>Abrir CODE LAB</strong>
+              <small>Ambiente de desenvolvimento</small>
+            </button>
+
+            <button class="shortcut-card" data-view="maintenance-view">
+              <span class="shortcut-icon">⚒</span>
+              <strong>Verificar sistema</strong>
+              <small>Diagnóstico e manutenção</small>
+            </button>
+          </div>
+
+          <div class="info-panel">
+            <h3>Sobre o sistema</h3>
+            <p>O Marshall está em desenvolvimento. Os recursos serão apresentados como disponíveis somente depois de serem testados.</p>
+          </div>
+        </section>
+
+        <section id="chat-view" class="view">
+          <div class="section-heading">
+            <span class="eyebrow">ASSISTENTE</span>
+            <h2>Conversar comigo</h2>
+            <p>Vamos trabalhar juntos.</p>
+          </div>
+
+          <div id="chat-messages" class="chat-messages" aria-live="polite">
+            <div class="message assistant-message">
+              Olá! Estou pronto para ajudar. 🚀
+            </div>
           </div>
 
           <form id="chat-form" class="chat-form">
-            <textarea
-              id="message-input"
-              placeholder="Converse com Marshall..."
-              rows="1"
-              maxlength="6000"
-              aria-label="Digite sua mensagem"
-            ></textarea>
-
-            <button type="submit" id="send-button">
-              Enviar
-            </button>
+            <textarea id="message-input" placeholder="Digite sua mensagem..." rows="2" required></textarea>
+            <button id="send-button" type="submit">Enviar</button>
           </form>
-        </div>
+        </section>
 
-        <!-- CENTRAL DE ENGENHARIA -->
-        <section id="code-lab-view" class="view" hidden>
-          <h2>MARSHALL CODE LAB</h2>
-          <p>Central de Engenharia Autônoma</p>
+        <section id="code-view" class="view">
+          <div class="section-heading">
+            <span class="eyebrow">AMBIENTE DE DESENVOLVIMENTO</span>
+            <h2>CODE LAB</h2>
+            <p>Seu espaço para analisar, desenvolver e testar.</p>
+          </div>
 
-          <div class="lab-panel">
-            <h3>Área de desenvolvimento</h3>
-            <p>
-              Aqui serão organizados códigos, atualizações,
-              diagnósticos, testes e versões do projeto.
-            </p>
-
-            <div id="code-editor-area">
-              <p>Nenhum código carregado.</p>
+          <div class="code-status-panel">
+            <span class="status-dot"></span>
+            <div>
+              <strong>CODE LAB aberto</strong>
+              <p>Área de desenvolvimento independente da conversa.</p>
             </div>
+          </div>
+
+          <div class="info-panel">
+            <h3>Área de trabalho</h3>
+            <p>A próxima etapa é conectar o editor aos arquivos reais do projeto, com salvamento seguro, histórico e testes.</p>
+          </div>
+
+          <div class="code-actions">
+            <button id="code-diagnose-button" class="primary-button" type="button">Analisar ambiente</button>
+            <button id="code-back-button" class="secondary-button" type="button">Voltar ao início</button>
+          </div>
+
+          <pre id="code-diagnostic-result" class="diagnostic-result" aria-live="polite">Aguardando análise do ambiente...</pre>
+        </section>
+
+        <section id="maintenance-view" class="view">
+          <div class="section-heading">
+            <span class="eyebrow">PROTEÇÃO DO SISTEMA</span>
+            <h2>Central de manutenção</h2>
+            <p>Identificação, análise e correção de falhas.</p>
+          </div>
+
+          <div class="info-panel">
+            <h3>Diagnóstico</h3>
+            <p id="maintenance-status">A verificação ainda não foi executada.</p>
+            <button id="maintenance-check-button" class="primary-button" type="button">Verificar agora</button>
+          </div>
+
+          <div id="maintenance-result" class="diagnostic-result" aria-live="polite">
+            Nenhum resultado de diagnóstico disponível.
+          </div>
+        </section>
+
+        <section id="settings-view" class="view">
+          <div class="section-heading">
+            <span class="eyebrow">PERSONALIZAÇÃO</span>
+            <h2>Configurações</h2>
+          </div>
+          <div class="info-panel">
+            <p>As configurações serão adicionadas e testadas nas próximas etapas.</p>
+          </div>
+        </section>
+
+        <section id="about-view" class="view">
+          <div class="section-heading">
+            <span class="eyebrow">SOBRE O PROJETO</span>
+            <h2>Marshall AI</h2>
+          </div>
+          <div class="info-panel">
+            <p>Um projeto em evolução, desenvolvido para pesquisar, criar, testar e melhorar continuamente.</p>
           </div>
         </section>
 
       </main>
 
-      <nav class="bottom-navigation">
-        <button id="chat-nav-button" class="nav-button active">
-          Conversar
-        </button>
+      <aside class="right-panel">
+        <div class="info-panel">
+          <h3>Status do sistema</h3>
+          <p id="health-summary">Verificando conexão...</p>
+          <div class="status-line">Servidor: <span id="server-status">Não verificado</span></div>
+          <div class="status-line">Interface: <span id="interface-status">Carregando</span></div>
+          <div class="status-line">CODE LAB: <span id="code-status">Disponível na interface</span></div>
+        </div>
 
-        <button id="code-nav-button" class="nav-button">
-          CODE LAB
-        </button>
-      </nav>
+        <div class="info-panel">
+          <h3>Verificação</h3>
+          <p>Os resultados só serão considerados confirmados após os testes.</p>
+          <span id="last-check">Ainda não verificado</span>
+        </div>
+      </aside>
 
-    </section>
+    </div>
+
+    <footer class="footer">
+      <span>Marshall AI</span>
+      <span>Desenvolvimento contínuo</span>
+      <span>Versão em construção</span>
+    </footer>
 
   </div>
-
-  <script src="/app.js" defer></script>
 </body>
 </html>
