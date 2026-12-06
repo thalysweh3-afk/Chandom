@@ -11,9 +11,52 @@
 
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" href="/icon">
-  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/styles.css?v=3">
 
-  <script src="/app.js" defer></script>
+  <script src="/app.js?v=3" defer></script>
+
+  <style>
+    /* Navegação */
+    .view {
+      display: none;
+    }
+
+    .view.active {
+      display: block !important;
+    }
+
+    /* Comandos rápidos */
+    .quick-commands {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin: 14px 0 10px;
+    }
+
+    .quick-commands button {
+      padding: 8px 11px;
+      border: 1px solid rgba(174, 104, 255, .3);
+      border-radius: 9px;
+      background: #191027;
+      color: #d9b9ff;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .quick-commands button:active {
+      background: #57229a;
+      border-color: #bd75ff;
+    }
+
+    .chat-back {
+      margin-bottom: 15px;
+      padding: 8px 12px;
+      border: 1px solid rgba(174, 104, 255, .3);
+      border-radius: 9px;
+      background: #100b19;
+      color: #d9b9ff;
+    }
+  </style>
 </head>
 
 <body>
@@ -42,26 +85,24 @@
       <aside class="sidebar">
         <nav class="navigation" aria-label="Menu principal">
 
-          <button class="nav-button active" data-view="home-view">
+          <button class="nav-button active" type="button" data-view="home-view">
             ⌂ <span>Início</span>
           </button>
 
-          <button
-            class="nav-button"
-            type="button"
+          <button class="nav-button" type="button"
             onclick="window.location.assign('/lab.html')">
             &lt;/&gt; <span>CODE LAB</span>
           </button>
 
-          <button class="nav-button" data-view="maintenance-view">
+          <button class="nav-button" type="button" data-view="maintenance-view">
             ⚒ <span>Manutenção</span>
           </button>
 
-          <button class="nav-button" data-view="settings-view">
+          <button class="nav-button" type="button" data-view="settings-view">
             ⚙ <span>Configurações</span>
           </button>
 
-          <button class="nav-button" data-view="about-view">
+          <button class="nav-button" type="button" data-view="about-view">
             ⓘ <span>Sobre</span>
           </button>
 
@@ -75,6 +116,7 @@
 
       <main class="main-content">
 
+        <!-- INÍCIO -->
         <section id="home-view" class="view active">
 
           <div class="welcome-panel">
@@ -85,22 +127,22 @@
 
           <div class="shortcut-grid">
 
-            <button class="shortcut-card" data-view="chat-view">
+            <button class="shortcut-card" type="button"
+              onclick="MarshallNavigation.open('chat-view')">
               <span class="shortcut-icon">✦</span>
               <strong>Conversar comigo</strong>
               <small>Abra o assistente</small>
             </button>
 
-            <button
-              class="shortcut-card"
-              type="button"
+            <button class="shortcut-card" type="button"
               onclick="window.location.assign('/lab.html')">
               <span class="shortcut-icon">&lt;/&gt;</span>
               <strong>Abrir CODE LAB</strong>
               <small>Ambiente de desenvolvimento</small>
             </button>
 
-            <button class="shortcut-card" data-view="maintenance-view">
+            <button class="shortcut-card" type="button"
+              onclick="MarshallNavigation.open('maintenance-view')">
               <span class="shortcut-icon">⚒</span>
               <strong>Verificar sistema</strong>
               <small>Diagnóstico e manutenção</small>
@@ -118,7 +160,13 @@
 
         </section>
 
+        <!-- CHAT -->
         <section id="chat-view" class="view">
+
+          <button class="chat-back" type="button"
+            onclick="MarshallNavigation.open('home-view')">
+            ← Voltar ao início
+          </button>
 
           <div class="section-heading">
             <span class="eyebrow">ASSISTENTE</span>
@@ -130,6 +178,24 @@
             <div class="message assistant-message">
               Olá! Estou pronto para ajudar. 🚀
             </div>
+          </div>
+
+          <div id="marshall-quick-commands" class="quick-commands">
+            <button type="button" data-command="maintenance">
+              ⚒ Manutenção
+            </button>
+            <button type="button" data-command="settings">
+              ⚙ Configuração
+            </button>
+            <button type="button" data-command="codelab">
+              &lt;/&gt; CODE LAB
+            </button>
+            <button type="button" data-command="analyze">
+              ◈ Analisar
+            </button>
+            <button type="button" data-command="repair">
+              ✦ Corrigir
+            </button>
           </div>
 
           <form id="chat-form" class="chat-form">
@@ -144,6 +210,7 @@
 
         </section>
 
+        <!-- CODE VIEW -->
         <section id="code-view" class="view">
 
           <div class="section-heading">
@@ -182,6 +249,7 @@
 
         </section>
 
+        <!-- MANUTENÇÃO -->
         <section id="maintenance-view" class="view">
 
           <div class="section-heading">
@@ -207,6 +275,7 @@
 
         </section>
 
+        <!-- CONFIGURAÇÕES -->
         <section id="settings-view" class="view">
 
           <div class="section-heading">
@@ -220,6 +289,7 @@
 
         </section>
 
+        <!-- SOBRE -->
         <section id="about-view" class="view">
 
           <div class="section-heading">
@@ -274,5 +344,68 @@
     </footer>
 
   </div>
+
+  <!-- NAVEGAÇÃO DIRETA E COMANDOS -->
+  <script>
+    window.MarshallNavigation = {
+      open: function(viewId) {
+        var target = document.getElementById(viewId);
+
+        if (!target) {
+          console.error("Tela não encontrada:", viewId);
+          return false;
+        }
+
+        document.querySelectorAll(".view").forEach(function(view) {
+          view.classList.remove("active");
+        });
+
+        target.classList.add("active");
+
+        document.querySelectorAll(".nav-button[data-view]").forEach(function(button) {
+          button.classList.toggle("active", button.dataset.view === viewId);
+        });
+
+        target.scrollIntoView({
+          behavior: "smooth",
+          block: "start"
+        });
+
+        return true;
+      }
+    };
+
+    (function() {
+      var commands = {
+        maintenance: "Marshall, abra a manutenção e faça um diagnóstico do sistema.",
+        settings: "Marshall, abra minhas configurações.",
+        codelab: "Marshall, abra o CODE LAB.",
+        analyze: "Marshall, analise o projeto Chandom e apresente os problemas encontrados.",
+        repair: "Marshall, investigue os problemas encontrados, planeje as correções, implemente e teste cada alteração. Preserve os backups."
+      };
+
+      document.querySelectorAll("[data-command]").forEach(function(button) {
+        button.addEventListener("click", function() {
+          var message = commands[button.dataset.command];
+          var input = document.getElementById("message-input");
+          var form = document.getElementById("chat-form");
+
+          if (!message || !input || !form) return;
+
+          input.value = message;
+
+          if (typeof form.requestSubmit === "function") {
+            form.requestSubmit();
+          } else {
+            form.dispatchEvent(new Event("submit", {
+              bubbles: true,
+              cancelable: true
+            }));
+          }
+        });
+      });
+    })();
+  </script>
+
 </body>
 </html>
