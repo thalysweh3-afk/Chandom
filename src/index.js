@@ -1,7 +1,11 @@
 
 import { Hono } from "hono";
+import { registerCodeLabRoutes } from "./codelab.js";
 
 const app = new Hono();
+
+// Ativar o CODE LAB
+registerCodeLabRoutes(app);
 
 const GITHUB_API = "https://api.github.com";
 const REPOSITORY = "thalysweh3-afk/Chandom";
@@ -109,7 +113,7 @@ app.get("/api/health", (c) => {
   return c.json({
     ok: true,
     name: "Marshall AI",
-    version: "0.3.0"
+    version: "0.4.0"
   });
 });
 
@@ -320,7 +324,6 @@ app.post("/api/github/restore", async (c) => {
   }
 
   try {
-    // Localizar o backup escolhido
     const refsResponse = await fetch(
       `${GITHUB_API}/repos/${REPOSITORY}/git/matching-refs/heads/backups/`,
       {
@@ -348,7 +351,6 @@ app.post("/api/github/restore", async (c) => {
       }, 404);
     }
 
-    // Identificar a versão atual
     const main = await getMainCommit(token);
 
     if (!main.ok) {
@@ -359,7 +361,6 @@ app.post("/api/github/restore", async (c) => {
       }, 502);
     }
 
-    // Criar backup de segurança antes da restauração
     const safetyBackup = await createBackupFromSha(
       token,
       main.sha
@@ -373,7 +374,6 @@ app.post("/api/github/restore", async (c) => {
       }, 502);
     }
 
-    // Atualizar a versão principal
     const restoreResponse = await fetch(
       `${GITHUB_API}/repos/${REPOSITORY}/git/refs/heads/main`,
       {
@@ -521,6 +521,7 @@ Não invente resultados nem esconda erros.
   }
 });
 
+// Arquivos estáticos
 app.all("*", async (c) => {
   return c.env.ASSETS.fetch(c.req.raw);
 });
