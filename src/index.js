@@ -3,15 +3,27 @@ import { Hono } from "hono";
 
 const app = new Hono();
 
+const GITHUB_API = "https://api.github.com";
+const REPOSITORY = "thalysweh3-afk/Chandom";
+
+function githubHeaders(token) {
+  return {
+    "Accept": "application/vnd.github+json",
+    "Authorization": `Bearer ${token}`,
+    "X-GitHub-Api-Version": "2022-11-28",
+    "Content-Type": "application/json"
+  };
+}
+
 app.get("/api/health", (c) => {
   return c.json({
     ok: true,
     name: "Marshall AI",
-    version: "0.1.0"
+    version: "0.2.0"
   });
 });
 
-// Teste de conexão com o GitHub
+// Teste de leitura do GitHub
 app.get("/api/github/test", async (c) => {
   const token = c.env.GITHUB_TOKEN;
 
@@ -19,20 +31,15 @@ app.get("/api/github/test", async (c) => {
     return c.json({
       ok: false,
       connected: false,
-      error: "Segredo GITHUB_TOKEN não encontrado."
+      error: "GITHUB_TOKEN não encontrado."
     }, 503);
   }
 
   try {
     const response = await fetch(
-      "https://api.github.com/repos/thalysweh3-afk/Chandom/contents/package.json",
+      `${GITHUB_API}/repos/${REPOSITORY}/contents/package.json`,
       {
-        method: "GET",
-        headers: {
-          "Accept": "application/vnd.github+json",
-          "Authorization": `Bearer ${token}`,
-          "X-GitHub-Api-Version": "2022-11-28"
-        }
+        headers: githubHeaders(token)
       }
     );
 
@@ -41,13 +48,9 @@ app.get("/api/github/test", async (c) => {
         ok: false,
         connected: false,
         status: response.status,
-        error: response.status === 401
-          ? "Token inválido ou expirado."
-          : response.status === 403
-          ? "Token sem permissão suficiente."
-          : response.status === 404
+        error: response.status === 404
           ? "Repositório ou arquivo não encontrado, ou sem acesso."
-          : "O GitHub recusou a solicitação."
+          : "Não foi possível acessar o GitHub."
       }, 502);
     }
 
@@ -56,21 +59,113 @@ app.get("/api/github/test", async (c) => {
     return c.json({
       ok: true,
       connected: true,
-      repository: "thalysweh3-afk/Chandom",
-      test: "Leitura de package.json",
+      repository: REPOSITORY,
       fileFound: file.name === "package.json",
-      message: "Marshall AI conseguiu acessar o GitHub."
+      message: "Acesso ao GitHub confirmado."
     });
 
-  } catch (error) {
+  } catch {
     return c.json({
       ok: false,
       connected: false,
-      error: "Falha na comunicação com o GitHub."
+      error: "Falha de comunicação com o GitHub."
     }, 502);
   }
 });
 
+// Criar backup da versão atual da main
+app.post("/api/github/backup", async (c) => {
+  const adminKey = c.env.MARSHALL_ADMIN_KEY;
+  const githubToken = c.env.GITHUB_TOKEN;
+
+  if (!adminKey || !githubToken) {
+    return c.json({
+      ok: false,
+      error: "Configuração administrativa incompleta."
+    }, 503);
+  }
+
+  const authorization = c.req.header("Authorization") || "";
+  const suppliedKey = authorization.startsWith("Bearer ")
+    ? authorization.slice(7)
+    : "";
+
+  if (suppliedKey.length !== adminKey.length || suppliedKey !== adminKey) {
+    return c.json({
+      ok: false,
+      error: "Acesso administrativo não autorizado."
+    }, 401);
+  }
+
+  try {
+    // Localizar a versão atual da main
+    const mainResponse = await fetch(
+      `${GITHUB_API}/repos/${REPOSITORY}/git/ref/heads/main`,
+      {
+        headers: githubHeaders(githubToken)
+      }
+    );
+
+    if (!mainResponse.ok) {
+      return c.json({
+        ok: false,
+        error: "Não foi possível localizar a versão principal.",
+        githubStatus: mainResponse.status
+      }, 502);
+    }
+
+    const mainData = await mainResponse.json();
+    const commitSha = mainData.object.sha;
+
+    // Nome único para o backup
+    const timestamp = new Date()
+      .toISOString()
+      .replace(/[:.]/g, "-");
+
+    const backupBranch = `backups/backup-${timestamp}`;
+
+    // Criar uma nova referência para o mesmo commit da main
+    const backupResponse = await fetch(
+      `${GITHUB_API}/repos/${REPOSITORY}/git/refs`,
+      {
+        method: "POST",
+        headers: githubHeaders(githubToken),
+        body: JSON.stringify({
+          ref: `refs/heads/${backupBranch}`,
+          sha: commitSha
+        })
+      }
+    );
+
+    if (!backupResponse.ok) {
+      return c.json({
+        ok: false,
+        error: "O GitHub não conseguiu criar o backup.",
+        githubStatus: backupResponse.status
+      }, 502);
+    }
+
+    const backupData = await backupResponse.json();
+
+    return c.json({
+      ok: true,
+      backupCreated: true,
+      repository: REPOSITORY,
+      branch: backupBranch,
+      commit: commitSha,
+      message: "Backup criado com sucesso."
+    });
+
+  } catch {
+    return c.json({
+      ok: false,
+      backupCreated: false,
+      error: "Falha inesperada durante a criação do backup."
+    }, 500);
+  }
+});
+
+// Chat
 app.post("/api/chat", async (c) => {
   const apiKey = c.env.OPENAI_API_KEY;
 
@@ -168,7 +263,7 @@ Não invente resultados nem esconda erros.
       responseId: data.id
     });
 
-  } catch (error) {
+  } catch {
     return c.json({
       error: "Erro de comunicação com o servidor."
     }, 500);
