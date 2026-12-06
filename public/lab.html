@@ -1,0 +1,401 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Marshall AI — CODE LAB</title>
+
+<style>
+:root {
+  --bg: #08070d;
+  --panel: #12101b;
+  --purple: #9b5cff;
+  --purple2: #6d35c9;
+  --text: #f2efff;
+  --muted: #9992ad;
+  --border: #292238;
+  --blue: #65aaff;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+  font-family: Arial, sans-serif;
+}
+
+header {
+  padding: 22px 18px;
+  border-bottom: 1px solid var(--border);
+  background: #0d0b14;
+}
+
+.brand {
+  color: var(--purple);
+  font-size: 13px;
+  letter-spacing: 3px;
+  font-weight: bold;
+}
+
+h1 {
+  margin: 8px 0 4px;
+  font-size: 25px;
+}
+
+.subtitle {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+main {
+  max-width: 1100px;
+  margin: auto;
+  padding: 18px;
+}
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 17px;
+  margin-bottom: 16px;
+}
+
+h2 {
+  font-size: 16px;
+  margin: 0 0 12px;
+}
+
+input, button {
+  width: 100%;
+  padding: 13px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+input {
+  background: #090811;
+  border: 1px solid var(--border);
+  color: white;
+  margin-bottom: 10px;
+}
+
+button {
+  background: var(--purple2);
+  border: 1px solid var(--purple);
+  color: white;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+button.secondary {
+  background: #191523;
+  border-color: var(--border);
+}
+
+.status {
+  color: var(--muted);
+  font-size: 13px;
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.5fr);
+  gap: 15px;
+}
+
+.file-list {
+  max-height: 65vh;
+  overflow-y: auto;
+}
+
+.file {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 11px;
+  margin-bottom: 6px;
+  background: #0c0a13;
+  border: 1px solid var(--border);
+  color: #d9d1ef;
+  font-size: 12px;
+  font-weight: normal;
+  overflow-wrap: anywhere;
+}
+
+.file:hover {
+  border-color: var(--purple);
+  background: #1a1427;
+}
+
+.file.active {
+  border-color: var(--purple);
+  color: white;
+}
+
+pre {
+  min-height: 300px;
+  max-height: 65vh;
+  overflow: auto;
+  padding: 14px;
+  background: #08070d;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: #d7d1e8;
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre;
+  tab-size: 2;
+}
+
+.file-title {
+  color: var(--blue);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  margin-bottom: 10px;
+}
+
+.hidden {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  .workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .file-list {
+    max-height: 300px;
+  }
+
+  pre {
+    max-height: 55vh;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="brand">MARSHALL AI</div>
+  <h1>CODE LAB</h1>
+  <div class="subtitle">Laboratório de código e análise do sistema</div>
+</header>
+
+<main>
+
+  <section class="panel" id="loginPanel">
+    <h2>Autenticação administrativa</h2>
+
+    <input
+      id="adminKey"
+      type="password"
+      placeholder="Digite sua chave administrativa"
+      autocomplete="off"
+    >
+
+    <button id="connectButton">Conectar ao repositório</button>
+
+    <div class="status" id="status">
+      Aguardando autenticação.
+    </div>
+  </section>
+
+  <section id="workspace" class="hidden">
+
+    <div class="panel">
+      <h2>Repositório Chandom</h2>
+      <div class="status" id="fileCount">Carregando...</div>
+      <div class="file-list" id="fileList"></div>
+      <button class="secondary" id="logoutButton">
+        Encerrar acesso
+      </button>
+    </div>
+
+    <div class="panel">
+      <h2>Visualizador de código</h2>
+      <div class="file-title" id="fileTitle">
+        Selecione um arquivo
+      </div>
+      <pre id="fileContent">Nenhum arquivo aberto.</pre>
+      <div class="status" id="fileStatus"></div>
+    </div>
+
+  </section>
+
+</main>
+
+<script>
+const API = "";
+
+let adminKey = "";
+let activeFile = "";
+
+const loginPanel = document.getElementById("loginPanel");
+const workspace = document.getElementById("workspace");
+const statusBox = document.getElementById("status");
+const fileList = document.getElementById("fileList");
+const fileCount = document.getElementById("fileCount");
+const fileTitle = document.getElementById("fileTitle");
+const fileContent = document.getElementById("fileContent");
+const fileStatus = document.getElementById("fileStatus");
+const connectButton = document.getElementById("connectButton");
+
+async function apiRequest(path) {
+  const response = await fetch(API + path, {
+    method: "GET",
+    headers: {
+      "Authorization": "Bearer " + adminKey
+    }
+  });
+
+  let data;
+
+  try {
+    data = await response.json();
+  } catch {
+    throw new Error("O servidor retornou uma resposta inválida.");
+  }
+
+  if (!response.ok || data.ok === false) {
+    throw new Error(
+      data.error || "Erro na comunicação com o servidor."
+    );
+  }
+
+  return data;
+}
+
+async function connect() {
+  const keyInput = document.getElementById("adminKey");
+  const key = keyInput.value.trim();
+
+  if (!key) {
+    statusBox.textContent = "Digite sua chave administrativa.";
+    return;
+  }
+
+  connectButton.disabled = true;
+  statusBox.textContent = "Conectando ao GitHub...";
+
+  adminKey = key;
+
+  try {
+    const data = await apiRequest("/api/codelab/tree");
+
+    loginPanel.classList.add("hidden");
+    workspace.classList.remove("hidden");
+
+    fileList.replaceChildren();
+
+    const files = data.files || [];
+
+    fileCount.textContent =
+      files.length + " arquivos encontrados • " +
+      data.repository + " • " + data.branch;
+
+    if (data.truncated) {
+      fileCount.textContent +=
+        " • Atenção: a lista retornada foi limitada pelo GitHub.";
+    }
+
+    if (files.length === 0) {
+      fileCount.textContent = "Nenhum arquivo disponível.";
+    }
+
+    files.forEach(file => {
+      const button = document.createElement("button");
+
+      button.className = "file";
+      button.textContent = file.path;
+      button.type = "button";
+
+      button.addEventListener("click", () => {
+        openFile(file.path, button);
+      });
+
+      fileList.appendChild(button);
+    });
+
+  } catch (error) {
+    adminKey = "";
+    statusBox.textContent = error.message;
+  } finally {
+    connectButton.disabled = false;
+  }
+}
+
+async function openFile(path, button) {
+  activeFile = path;
+
+  document.querySelectorAll(".file").forEach(item => {
+    item.classList.remove("active");
+  });
+
+  button.classList.add("active");
+
+  fileTitle.textContent = path;
+  fileContent.textContent = "Carregando arquivo...";
+  fileStatus.textContent = "";
+
+  try {
+    const query = new URLSearchParams({ path });
+    const data = await apiRequest(
+      "/api/codelab/file?" + query.toString()
+    );
+
+    if (activeFile !== path) return;
+
+    fileContent.textContent = data.content;
+    fileStatus.textContent =
+      "Leitura concluída • " + data.size + " bytes";
+
+  } catch (error) {
+    fileContent.textContent = "Não foi possível abrir este arquivo.";
+    fileStatus.textContent = error.message;
+  }
+}
+
+function logout() {
+  adminKey = "";
+  activeFile = "";
+
+  document.getElementById("adminKey").value = "";
+
+  fileList.replaceChildren();
+  fileContent.textContent = "Nenhum arquivo aberto.";
+  fileTitle.textContent = "Selecione um arquivo";
+
+  workspace.classList.add("hidden");
+  loginPanel.classList.remove("hidden");
+
+  statusBox.textContent = "Acesso encerrado.";
+}
+
+connectButton.addEventListener("click", connect);
+
+document.getElementById("adminKey")
+  .addEventListener("keydown", event => {
+    if (event.key === "Enter") connect();
+  });
+
+document.getElementById("logoutButton")
+  .addEventListener("click", logout);
+</script>
+
+</body>
+</html>
