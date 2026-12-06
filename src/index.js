@@ -21,9 +21,7 @@ async function githubError(response) {
 
   try {
     data = await response.json();
-  } catch {
-    // Resposta sem JSON
-  }
+  } catch {}
 
   return {
     githubStatus: response.status,
@@ -33,15 +31,89 @@ async function githubError(response) {
   };
 }
 
+function authorized(c, adminKey) {
+  const authorization = c.req.header("Authorization") || "";
+  const suppliedKey = authorization.startsWith("Bearer ")
+    ? authorization.slice(7)
+    : "";
+
+  return Boolean(
+    adminKey &&
+    suppliedKey.length === adminKey.length &&
+    suppliedKey === adminKey
+  );
+}
+
+function createBackupName() {
+  const timestamp = new Date()
+    .toISOString()
+    .replace(/[:.]/g, "-");
+
+  return `backups/backup-${timestamp}`;
+}
+
+async function createBackupFromSha(token, sha) {
+  const branch = createBackupName();
+
+  const response = await fetch(
+    `${GITHUB_API}/repos/${REPOSITORY}/git/refs`,
+    {
+      method: "POST",
+      headers: githubHeaders(token),
+      body: JSON.stringify({
+        ref: `refs/heads/${branch}`,
+        sha
+      })
+    }
+  );
+
+  if (!response.ok) {
+    return {
+      ok: false,
+      ...(await githubError(response))
+    };
+  }
+
+  return {
+    ok: true,
+    branch,
+    commit: sha
+  };
+}
+
+async function getMainCommit(token) {
+  const response = await fetch(
+    `${GITHUB_API}/repos/${REPOSITORY}/git/ref/heads/main`,
+    {
+      headers: githubHeaders(token)
+    }
+  );
+
+  if (!response.ok) {
+    return {
+      ok: false,
+      ...(await githubError(response))
+    };
+  }
+
+  const data = await response.json();
+
+  return {
+    ok: true,
+    sha: data.object.sha
+  };
+}
+
+// Saúde do servidor
 app.get("/api/health", (c) => {
   return c.json({
     ok: true,
     name: "Marshall AI",
-    version: "0.2.1"
+    version: "0.3.0"
   });
 });
 
-// Teste de conexão com o GitHub
+// Teste de conexão com GitHub
 app.get("/api/github/test", async (c) => {
   const token = c.env.GITHUB_TOKEN;
 
@@ -62,13 +134,11 @@ app.get("/api/github/test", async (c) => {
     );
 
     if (!response.ok) {
-      const details = await githubError(response);
-
       return c.json({
         ok: false,
         connected: false,
         error: "O GitHub recusou a solicitação.",
-        ...details
+        ...(await githubError(response))
       }, 502);
     }
 
@@ -91,27 +161,19 @@ app.get("/api/github/test", async (c) => {
   }
 });
 
-// Criar backup da versão atual da main
+// Criar backup
 app.post("/api/github/backup", async (c) => {
   const adminKey = c.env.MARSHALL_ADMIN_KEY;
-  const githubToken = c.env.GITHUB_TOKEN;
+  const token = c.env.GITHUB_TOKEN;
 
-  if (!adminKey || !githubToken) {
+  if (!adminKey || !token) {
     return c.json({
       ok: false,
       error: "Configuração administrativa incompleta."
     }, 503);
   }
 
-  const authorization = c.req.header("Authorization") || "";
-  const suppliedKey = authorization.startsWith("Bearer ")
-    ? authorization.slice(7)
-    : "";
-
-  if (
-    suppliedKey.length !== adminKey.length ||
-    suppliedKey !== adminKey
-  ) {
+  if (!authorized(c, adminKey)) {
     return c.json({
       ok: false,
       error: "Acesso administrativo não autorizado."
@@ -119,51 +181,23 @@ app.post("/api/github/backup", async (c) => {
   }
 
   try {
-    const mainResponse = await fetch(
-      `${GITHUB_API}/repos/${REPOSITORY}/git/ref/heads/main`,
-      {
-        headers: githubHeaders(githubToken)
-      }
-    );
+    const main = await getMainCommit(token);
 
-    if (!mainResponse.ok) {
-      const details = await githubError(mainResponse);
-
+    if (!main.ok) {
       return c.json({
         ok: false,
         error: "Não foi possível localizar a versão principal.",
-        ...details
+        ...main
       }, 502);
     }
 
-    const mainData = await mainResponse.json();
-    const commitSha = mainData.object.sha;
+    const backup = await createBackupFromSha(token, main.sha);
 
-    const timestamp = new Date()
-      .toISOString()
-      .replace(/[:.]/g, "-");
-
-    const backupBranch = `backups/backup-${timestamp}`;
-
-    const backupResponse = await fetch(
-      `${GITHUB_API}/repos/${REPOSITORY}/git/refs`,
-      {
-        method: "POST",
-        headers: githubHeaders(githubToken),
-        body: JSON.stringify({
-          ref: `refs/heads/${backupBranch}`,
-          sha: commitSha
-        })
-      }
-    );
-
-    if (!backupResponse.ok) {
-      const details = await githubError(backupResponse);
-
+    if (!backup.ok) {
       return c.json({
         ok: false,
-        error: "O GitHub não conseguiu criar o backup.",
-        ...details
+        error: "Não foi possível criar o backup.",
+        ...backup
       }, 502);
     }
 
@@ -171,16 +205,209 @@ app.post("/api/github/backup", async (c) => {
       ok: true,
       backupCreated: true,
       repository: REPOSITORY,
-      branch: backupBranch,
-      commit: commitSha,
+      branch: backup.branch,
+      commit: backup.commit,
       message: "Backup criado com sucesso."
     });
 
   } catch {
     return c.json({
       ok: false,
-      backupCreated: false,
       error: "Falha inesperada durante a criação do backup."
+    }, 500);
+  }
+});
+
+// Listar backups
+app.get("/api/github/backups", async (c) => {
+  const adminKey = c.env.MARSHALL_ADMIN_KEY;
+  const token = c.env.GITHUB_TOKEN;
+
+  if (!adminKey || !token) {
+    return c.json({
+      ok: false,
+      error: "Configuração administrativa incompleta."
+    }, 503);
+  }
+
+  if (!authorized(c, adminKey)) {
+    return c.json({
+      ok: false,
+      error: "Acesso administrativo não autorizado."
+    }, 401);
+  }
+
+  try {
+    const response = await fetch(
+      `${GITHUB_API}/repos/${REPOSITORY}/git/matching-refs/heads/backups/`,
+      {
+        headers: githubHeaders(token)
+      }
+    );
+
+    if (!response.ok) {
+      return c.json({
+        ok: false,
+        error: "Não foi possível consultar os backups.",
+        ...(await githubError(response))
+      }, 502);
+    }
+
+    const refs = await response.json();
+
+    const backups = refs
+      .filter(item => item.ref.startsWith("refs/heads/backups/"))
+      .map(item => ({
+        branch: item.ref.replace("refs/heads/", ""),
+        commit: item.object.sha
+      }))
+      .sort((a, b) => b.branch.localeCompare(a.branch));
+
+    return c.json({
+      ok: true,
+      count: backups.length,
+      backups
+    });
+
+  } catch {
+    return c.json({
+      ok: false,
+      error: "Falha ao consultar os backups."
+    }, 500);
+  }
+});
+
+// Restaurar backup com proteção automática
+app.post("/api/github/restore", async (c) => {
+  const adminKey = c.env.MARSHALL_ADMIN_KEY;
+  const token = c.env.GITHUB_TOKEN;
+
+  if (!adminKey || !token) {
+    return c.json({
+      ok: false,
+      error: "Configuração administrativa incompleta."
+    }, 503);
+  }
+
+  if (!authorized(c, adminKey)) {
+    return c.json({
+      ok: false,
+      error: "Acesso administrativo não autorizado."
+    }, 401);
+  }
+
+  let body;
+
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({
+      ok: false,
+      error: "Solicitação inválida."
+    }, 400);
+  }
+
+  const branch = body.branch;
+
+  if (
+    typeof branch !== "string" ||
+    !/^backups\/backup-[0-9TZ-]+$/.test(branch)
+  ) {
+    return c.json({
+      ok: false,
+      error: "Nome de backup inválido."
+    }, 400);
+  }
+
+  try {
+    // Localizar o backup escolhido
+    const refsResponse = await fetch(
+      `${GITHUB_API}/repos/${REPOSITORY}/git/matching-refs/heads/backups/`,
+      {
+        headers: githubHeaders(token)
+      }
+    );
+
+    if (!refsResponse.ok) {
+      return c.json({
+        ok: false,
+        error: "Não foi possível consultar os backups.",
+        ...(await githubError(refsResponse))
+      }, 502);
+    }
+
+    const refs = await refsResponse.json();
+    const selected = refs.find(
+      item => item.ref === `refs/heads/${branch}`
+    );
+
+    if (!selected) {
+      return c.json({
+        ok: false,
+        error: "O backup escolhido não foi encontrado."
+      }, 404);
+    }
+
+    // Identificar a versão atual
+    const main = await getMainCommit(token);
+
+    if (!main.ok) {
+      return c.json({
+        ok: false,
+        error: "Não foi possível proteger a versão atual.",
+        ...main
+      }, 502);
+    }
+
+    // Criar backup de segurança antes da restauração
+    const safetyBackup = await createBackupFromSha(
+      token,
+      main.sha
+    );
+
+    if (!safetyBackup.ok) {
+      return c.json({
+        ok: false,
+        error: "Restauração cancelada: não foi possível criar o backup de segurança.",
+        ...safetyBackup
+      }, 502);
+    }
+
+    // Atualizar a versão principal
+    const restoreResponse = await fetch(
+      `${GITHUB_API}/repos/${REPOSITORY}/git/refs/heads/main`,
+      {
+        method: "PATCH",
+        headers: githubHeaders(token),
+        body: JSON.stringify({
+          sha: selected.object.sha,
+          force: true
+        })
+      }
+    );
+
+    if (!restoreResponse.ok) {
+      return c.json({
+        ok: false,
+        error: "O backup de segurança foi criado, mas a restauração falhou.",
+        safetyBackup: safetyBackup.branch,
+        ...(await githubError(restoreResponse))
+      }, 502);
+    }
+
+    return c.json({
+      ok: true,
+      restored: true,
+      restoredBranch: branch,
+      restoredCommit: selected.object.sha,
+      safetyBackup: safetyBackup.branch,
+      message: "A versão principal foi restaurada no GitHub."
+    });
+
+  } catch {
+    return c.json({
+      ok: false,
+      error: "Falha inesperada durante a restauração."
     }, 500);
   }
 });
