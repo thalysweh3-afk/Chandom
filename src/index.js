@@ -1,11 +1,15 @@
 
 import { Hono } from "hono";
 import { registerCodeLabRoutes } from "./codelab.js";
+import { registerMaintenanceRoutes } from "./maintenance.js";
 
 const app = new Hono();
 
 // Ativar o CODE LAB
 registerCodeLabRoutes(app);
+
+// Ativar o núcleo de manutenção
+registerMaintenanceRoutes(app);
 
 const GITHUB_API = "https://api.github.com";
 const REPOSITORY = "thalysweh3-afk/Chandom";
@@ -113,7 +117,8 @@ app.get("/api/health", (c) => {
   return c.json({
     ok: true,
     name: "Marshall AI",
-    version: "0.4.0"
+    version: "0.5.0",
+    maintenanceCore: true
   });
 });
 
