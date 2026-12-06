@@ -1,122 +1,94 @@
 
-document.addEventListener("DOMContentLoaded", initializeApp);
+(() => {
+  "use strict";
 
-function initializeApp() {
-  const welcomeScreen = document.getElementById("welcome-screen");
-  const mainScreen = document.getElementById("main-screen");
-
-  const startButton = document.getElementById("start-button");
-  const updateButton = document.getElementById("check-update-button");
-
-  const chatView = document.getElementById("chat-view");
-  const codeLabView = document.getElementById("code-lab-view");
-
-  const chatNavButton = document.getElementById("chat-nav-button");
-  const codeNavButton = document.getElementById("code-nav-button");
-  const menuButton = document.getElementById("menu-button");
-
-  const chatForm = document.getElementById("chat-form");
-  const messageInput = document.getElementById("message-input");
-  const sendButton = document.getElementById("send-button");
-  const chatMessages = document.getElementById("chat-messages");
-
-  const requiredElements = {
-    welcomeScreen,
-    mainScreen,
-    startButton,
-    updateButton,
-    chatView,
-    codeLabView,
-    chatNavButton,
-    codeNavButton,
-    menuButton,
-    chatForm,
-    messageInput,
-    sendButton,
-    chatMessages
+  const state = {
+    initialized: false,
+    busy: false,
+    messages: []
   };
 
-  const missingElements = Object.entries(requiredElements)
-    .filter(([, element]) => !element)
-    .map(([name]) => name);
+  const $ = (id) => document.getElementById(id);
 
-  if (missingElements.length > 0) {
-    console.error(
-      "Marshall AI: elementos HTML não encontrados:",
-      missingElements
-    );
-    return;
+  function setText(id, value) {
+    const element = $(id);
+    if (element) element.textContent = value;
   }
 
-  let conversation = [];
-  let sending = false;
+  function showView(viewId) {
+    const target = $(viewId);
 
-  function openApplication() {
-    welcomeScreen.hidden = true;
-    mainScreen.hidden = false;
-    messageInput.focus();
+    if (!target || !target.classList.contains("view")) {
+      console.error("Tela não encontrada:", viewId);
+      return false;
+    }
+
+    document.querySelectorAll(".view").forEach(view => {
+      view.classList.toggle("active", view.id === viewId);
+    });
+
+    document.querySelectorAll("[data-view]").forEach(button => {
+      button.classList.toggle(
+        "active",
+        button.dataset.view === viewId &&
+        button.classList.contains("nav-button")
+      );
+    });
+
+    return true;
   }
 
-  function showChat() {
-    chatView.hidden = false;
-    codeLabView.hidden = true;
+  function initializeNavigation() {
+    document.querySelectorAll("[data-view]").forEach(button => {
+      button.addEventListener("click", () => {
+        showView(button.dataset.view);
+      });
+    });
 
-    chatNavButton.classList.add("active");
-    codeNavButton.classList.remove("active");
+    const backButton = $("code-back-button");
+
+    if (backButton) {
+      backButton.addEventListener("click", () => {
+        showView("home-view");
+      });
+    }
   }
 
-  function showCodeLab() {
-    chatView.hidden = true;
-    codeLabView.hidden = false;
+  function addMessage(content, type) {
+    const container = $("chat-messages");
+    if (!container) return;
 
-    codeNavButton.classList.add("active");
-    chatNavButton.classList.remove("active");
-  }
-
-  function addMessage(content, role) {
     const message = document.createElement("div");
+    message.className = "message " +
+      (type === "user" ? "user-message" : "assistant-message");
 
-    message.className = `message ${role}`;
     message.textContent = content;
-
-    chatMessages.appendChild(message);
-    chatMessages.scrollTop = chatMessages.scrollHeight;
-
-    return message;
+    container.appendChild(message);
+    container.scrollTop = container.scrollHeight;
   }
 
   async function sendMessage(event) {
     event.preventDefault();
 
-    const content = messageInput.value.trim();
+    if (state.busy) return;
 
-    if (!content || sending) return;
+    const input = $("message-input");
+    const button = $("send-button");
 
-    if (content.length > 6000) {
-      addMessage(
-        "Sua mensagem ultrapassou o limite permitido.",
-        "error"
-      );
-      return;
-    }
+    if (!input || !input.value.trim()) return;
 
-    sending = true;
-    sendButton.disabled = true;
+    const content = input.value.trim();
 
-    addMessage(content, "user");
-
-    conversation.push({
+    state.messages.push({
       role: "user",
       content
     });
 
-    messageInput.value = "";
-    messageInput.style.height = "auto";
+    addMessage(content, "user");
+    input.value = "";
 
-    const loadingMessage = addMessage(
-      "Marshall está processando sua mensagem...",
-      "assistant"
-    );
+    state.busy = true;
+    if (button) button.disabled = true;
 
     try {
       const response = await fetch("/api/chat", {
@@ -125,114 +97,230 @@ function initializeApp() {
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          messages: conversation.slice(-20)
+          messages: state.messages.slice(-20)
         })
       });
 
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
         throw new Error(
-          data.details || data.error || "Erro ao consultar a IA."
+          data.error || `Servidor respondeu com erro ${response.status}`
         );
       }
 
-      if (!data.reply) {
-        throw new Error("A IA não retornou uma resposta válida.");
+      const reply = data.reply || data.output_text;
+
+      if (!reply) {
+        throw new Error("O servidor não retornou uma resposta válida.");
       }
 
-      loadingMessage.textContent = data.reply;
-
-      conversation.push({
+      state.messages.push({
         role: "assistant",
-        content: data.reply
+        content: reply
       });
 
-      if (conversation.length > 20) {
-        conversation = conversation.slice(-20);
-      }
+      addMessage(reply, "assistant");
 
     } catch (error) {
-      loadingMessage.classList.add("error");
-
-      loadingMessage.textContent =
-        "Não consegui completar a solicitação.\n\n" +
-        (error.message || "Verifique sua conexão e o servidor.");
-
-      conversation.pop();
+      addMessage(
+        "Não consegui enviar sua mensagem: " + error.message,
+        "assistant"
+      );
+      console.error("Erro no chat:", error);
 
     } finally {
-      sending = false;
-      sendButton.disabled = false;
-      messageInput.focus();
-      chatMessages.scrollTop = chatMessages.scrollHeight;
+      state.busy = false;
+      if (button) button.disabled = false;
+      input.focus();
     }
   }
 
-  // Navegação e abertura do aplicativo.
-
-  startButton.addEventListener("click", openApplication);
-
-  chatNavButton.addEventListener("click", showChat);
-  codeNavButton.addEventListener("click", showCodeLab);
-  menuButton.addEventListener("click", showCodeLab);
-
-  chatForm.addEventListener("submit", sendMessage);
-
-  messageInput.addEventListener("input", () => {
-    messageInput.style.height = "auto";
-
-    messageInput.style.height =
-      Math.min(messageInput.scrollHeight, 130) + "px";
-  });
-
-  // Verificação da versão publicada.
-
-  updateButton.addEventListener("click", async () => {
-    updateButton.disabled = true;
-    updateButton.textContent = "Verificando...";
+  async function checkServer() {
+    setText("server-status", "Verificando...");
+    setText("health-summary", "Consultando servidor...");
 
     try {
-      const response = await fetch("/version.json", {
+      const response = await fetch("/api/health", {
         cache: "no-store"
       });
 
       if (!response.ok) {
-        throw new Error("Não foi possível consultar a versão.");
+        throw new Error("HTTP " + response.status);
       }
 
-      const version = await response.json();
+      const data = await response.json();
 
-      updateButton.textContent =
-        `Versão ${version.version || "0.1.0"} verificada`;
+      if (data.ok !== true) {
+        throw new Error("Resposta de saúde inesperada.");
+      }
+
+      setText("server-status", "Respondendo");
+      setText("health-summary", "Servidor respondeu ao teste.");
+      setText("system-status", "Servidor conectado");
+      return true;
 
     } catch (error) {
-      console.error("Marshall AI: erro de atualização:", error);
-
-      updateButton.textContent = "Verificação indisponível";
-
-    } finally {
-      setTimeout(() => {
-        updateButton.textContent = "Verificar atualização";
-        updateButton.disabled = false;
-      }, 2500);
+      setText("server-status", "Falha na conexão");
+      setText("health-summary", "Não foi possível confirmar o servidor.");
+      setText("system-status", "Conexão não verificada");
+      console.error("Falha no servidor:", error);
+      return false;
     }
-  });
-
-  // Service Worker e funcionamento offline.
-
-  if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("/sw.js")
-      .then(() => {
-        console.log("Marshall AI: Service Worker registrado.");
-      })
-      .catch(error => {
-        console.error(
-          "Marshall AI: falha no Service Worker:",
-          error
-        );
-      });
   }
 
-  console.log("Marshall AI: interface inicializada.");
-}
+  function checkInterface() {
+    const requiredIds = [
+      "home-view",
+      "chat-view",
+      "code-view",
+      "maintenance-view",
+      "chat-form",
+      "message-input",
+      "send-button",
+      "code-diagnose-button",
+      "maintenance-check-button"
+    ];
+
+    const missing = requiredIds.filter(id => !$(id));
+
+    if (missing.length) {
+      setText("interface-status", "Com falhas");
+      return {
+        ok: false,
+        details: "Elementos ausentes: " + missing.join(", ")
+      };
+    }
+
+    setText("interface-status", "Elementos encontrados");
+
+    return {
+      ok: true,
+      details: "Elementos principais encontrados."
+    };
+  }
+
+  async function runDiagnosis(destination) {
+    const outputId = destination === "code"
+      ? "code-diagnostic-result"
+      : "maintenance-result";
+
+    const output = $(outputId);
+    if (!output) return;
+
+    output.textContent = "Analisando a interface e o servidor...";
+
+    const interfaceResult = checkInterface();
+    const serverResult = await checkServer();
+
+    const report = [
+      "RELATÓRIO DE DIAGNÓSTICO",
+      "",
+      "Interface: " +
+        (interfaceResult.ok ? "APROVADA" : "FALHA"),
+      interfaceResult.details,
+      "",
+      "Servidor: " +
+        (serverResult ? "RESPONDEU" : "NÃO CONFIRMADO"),
+      "",
+      "Limite desta análise:",
+      "Este teste verifica elementos da interface e a resposta do servidor.",
+      "Ainda não testa todos os recursos, arquivos, permissões ou a capacidade de corrigir o código.",
+      "",
+      "Resultado: " +
+        (interfaceResult.ok && serverResult
+          ? "TESTES BÁSICOS APROVADOS"
+          : "FORAM ENCONTRADAS PENDÊNCIAS")
+    ];
+
+    output.textContent = report.join("\n");
+
+    setText(
+      "maintenance-status",
+      interfaceResult.ok && serverResult
+        ? "Testes básicos concluídos."
+        : "Existem verificações pendentes."
+    );
+
+    setText(
+      "last-check",
+      "Última análise: " + new Date().toLocaleString("pt-BR")
+    );
+
+    console.info(report.join("\n"));
+  }
+
+  function initializeEvents() {
+    const chatForm = $("chat-form");
+
+    if (chatForm) {
+      chatForm.addEventListener("submit", sendMessage);
+    }
+
+    const diagnoseButton = $("code-diagnose-button");
+
+    if (diagnoseButton) {
+      diagnoseButton.addEventListener("click", () => {
+        runDiagnosis("code");
+      });
+    }
+
+    const maintenanceButton = $("maintenance-check-button");
+
+    if (maintenanceButton) {
+      maintenanceButton.addEventListener("click", () => {
+        runDiagnosis("maintenance");
+      });
+    }
+  }
+
+  function initializeErrorMonitoring() {
+    window.addEventListener("error", event => {
+      console.error("Erro detectado:", event.message);
+
+      setText("system-status", "Erro detectado");
+
+      const output = $("maintenance-result");
+      if (output) {
+        output.textContent =
+          "Um erro foi detectado na interface. Consulte o registro técnico.";
+      }
+    });
+
+    window.addEventListener("unhandledrejection", event => {
+      console.error("Falha em operação:", event.reason);
+
+      setText("system-status", "Falha em operação");
+    });
+  }
+
+  async function initializeApp() {
+    if (state.initialized) return;
+    state.initialized = true;
+
+    initializeNavigation();
+    initializeEvents();
+    initializeErrorMonitoring();
+
+    setText("interface-status", "Interface carregada");
+
+    const interfaceResult = checkInterface();
+
+    if (!interfaceResult.ok) {
+      setText("system-status", "Interface com pendências");
+      console.error(interfaceResult.details);
+    }
+
+    await checkServer();
+
+    console.info("Marshall AI: interface inicializada.");
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initializeApp, {
+      once: true
+    });
+  } else {
+    initializeApp();
+  }
+})();
