@@ -1,0 +1,120 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Proteção | Marshall AI</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #080810;
+      color: #eeeef7;
+      font-family: Arial, sans-serif;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+    }
+    main {
+      width: 100%;
+      max-width: 420px;
+      padding: 28px;
+      background: #12121f;
+      border: 1px solid #6738a8;
+      border-radius: 18px;
+    }
+    h1 { color: #b78aff; margin-top: 0; }
+    p { color: #aaa9bd; line-height: 1.5; }
+    input, button {
+      width: 100%;
+      padding: 14px;
+      margin-top: 12px;
+      border-radius: 9px;
+      font-size: 16px;
+    }
+    input {
+      color: white;
+      background: #090914;
+      border: 1px solid #45405d;
+    }
+    button {
+      color: white;
+      background: #743bd0;
+      border: 0;
+      font-weight: bold;
+    }
+    button:disabled { opacity: .5; }
+    #result {
+      margin-top: 18px;
+      overflow-wrap: anywhere;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Marshall AI</h1>
+    <p>Proteção e backup do repositório Chandom.</p>
+
+    <form id="backupForm">
+      <input
+        id="adminKey"
+        type="password"
+        placeholder="Chave administrativa"
+        autocomplete="off"
+        required
+      >
+      <button id="backupButton" type="submit">
+        Criar backup agora
+      </button>
+    </form>
+
+    <div id="result" role="status"></div>
+  </main>
+
+  <script>
+    const form = document.getElementById("backupForm");
+    const keyInput = document.getElementById("adminKey");
+    const button = document.getElementById("backupButton");
+    const result = document.getElementById("result");
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+
+      const key = keyInput.value.trim();
+      if (!key) return;
+
+      button.disabled = true;
+      result.textContent = "Solicitando backup ao GitHub...";
+
+      try {
+        const response = await fetch("/api/github/backup", {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${key}`
+          }
+        });
+
+        const data = await response.json();
+
+        if (response.ok && data.backupCreated === true) {
+          result.textContent =
+            "✅ Backup confirmado!\nRamificação: " + data.branch;
+          keyInput.value = "";
+        } else {
+          result.textContent =
+            "❌ Não foi possível criar o backup: " +
+            (data.error || "Erro desconhecido.") +
+            (data.githubMessage ? " — " + data.githubMessage : "");
+        }
+      } catch (error) {
+        result.textContent = "❌ Falha de comunicação com o servidor.";
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
