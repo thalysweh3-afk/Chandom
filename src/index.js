@@ -11,7 +11,25 @@ function githubHeaders(token) {
     "Accept": "application/vnd.github+json",
     "Authorization": `Bearer ${token}`,
     "X-GitHub-Api-Version": "2022-11-28",
+    "User-Agent": "Marshall-AI",
     "Content-Type": "application/json"
+  };
+}
+
+async function githubError(response) {
+  let data = {};
+
+  try {
+    data = await response.json();
+  } catch {
+    // Resposta sem JSON
+  }
+
+  return {
+    githubStatus: response.status,
+    githubMessage: data.message || "O GitHub não informou o motivo.",
+    requiredPermissions:
+      response.headers.get("X-Accepted-GitHub-Permissions") || null
   };
 }
 
@@ -19,11 +37,11 @@ app.get("/api/health", (c) => {
   return c.json({
     ok: true,
     name: "Marshall AI",
-    version: "0.2.0"
+    version: "0.2.1"
   });
 });
 
-// Teste de leitura do GitHub
+// Teste de conexão com o GitHub
 app.get("/api/github/test", async (c) => {
   const token = c.env.GITHUB_TOKEN;
 
@@ -44,13 +62,13 @@ app.get("/api/github/test", async (c) => {
     );
 
     if (!response.ok) {
+      const details = await githubError(response);
+
       return c.json({
         ok: false,
         connected: false,
-        status: response.status,
-        error: response.status === 404
-          ? "Repositório ou arquivo não encontrado, ou sem acesso."
-          : "Não foi possível acessar o GitHub."
+        error: "O GitHub recusou a solicitação.",
+        ...details
       }, 502);
     }
 
@@ -90,7 +108,10 @@ app.post("/api/github/backup", async (c) => {
     ? authorization.slice(7)
     : "";
 
-  if (suppliedKey.length !== adminKey.length || suppliedKey !== adminKey) {
+  if (
+    suppliedKey.length !== adminKey.length ||
+    suppliedKey !== adminKey
+  ) {
     return c.json({
       ok: false,
       error: "Acesso administrativo não autorizado."
@@ -98,7 +119,6 @@ app.post("/api/github/backup", async (c) => {
   }
 
   try {
-    // Localizar a versão atual da main
     const mainResponse = await fetch(
       `${GITHUB_API}/repos/${REPOSITORY}/git/ref/heads/main`,
       {
@@ -107,24 +127,24 @@ app.post("/api/github/backup", async (c) => {
     );
 
     if (!mainResponse.ok) {
+      const details = await githubError(mainResponse);
+
       return c.json({
         ok: false,
         error: "Não foi possível localizar a versão principal.",
-        githubStatus: mainResponse.status
+        ...details
       }, 502);
     }
 
     const mainData = await mainResponse.json();
     const commitSha = mainData.object.sha;
 
-    // Nome único para o backup
     const timestamp = new Date()
       .toISOString()
       .replace(/[:.]/g, "-");
 
     const backupBranch = `backups/backup-${timestamp}`;
 
-    // Criar uma nova referência para o mesmo commit da main
     const backupResponse = await fetch(
       `${GITHUB_API}/repos/${REPOSITORY}/git/refs`,
       {
@@ -138,14 +158,14 @@ app.post("/api/github/backup", async (c) => {
     );
 
     if (!backupResponse.ok) {
+      const details = await githubError(backupResponse);
+
       return c.json({
         ok: false,
         error: "O GitHub não conseguiu criar o backup.",
-        githubStatus: backupResponse.status
+        ...details
       }, 502);
     }
-
-    const backupData = await backupResponse.json();
 
     return c.json({
       ok: true,
@@ -183,9 +203,11 @@ app.post("/api/chat", async (c) => {
     return c.json({ error: "Dados inválidos." }, 400);
   }
 
-  if (!Array.isArray(body.messages) ||
-      body.messages.length === 0 ||
-      body.messages.length > 20) {
+  if (
+    !Array.isArray(body.messages) ||
+    body.messages.length === 0 ||
+    body.messages.length > 20
+  ) {
     return c.json({
       error: "Envie entre 1 e 20 mensagens."
     }, 400);
@@ -194,10 +216,12 @@ app.post("/api/chat", async (c) => {
   const messages = [];
 
   for (const message of body.messages) {
-    if (!["user", "assistant"].includes(message.role) ||
-        typeof message.content !== "string" ||
-        !message.content.trim() ||
-        message.content.length > 6000) {
+    if (
+      !["user", "assistant"].includes(message.role) ||
+      typeof message.content !== "string" ||
+      !message.content.trim() ||
+      message.content.length > 6000
+    ) {
       return c.json({
         error: "Uma das mensagens possui dados inválidos."
       }, 400);
