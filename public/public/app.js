@@ -15,6 +15,10 @@
     if (element) element.textContent = value;
   }
 
+  function openCodeLab() {
+    window.location.href = "/lab.html";
+  }
+
   function showView(viewId) {
     const target = $(viewId);
 
@@ -27,11 +31,10 @@
       view.classList.toggle("active", view.id === viewId);
     });
 
-    document.querySelectorAll("[data-view]").forEach(button => {
+    document.querySelectorAll(".nav-button[data-view]").forEach(button => {
       button.classList.toggle(
         "active",
-        button.dataset.view === viewId &&
-        button.classList.contains("nav-button")
+        button.dataset.view === viewId
       );
     });
 
@@ -41,7 +44,14 @@
   function initializeNavigation() {
     document.querySelectorAll("[data-view]").forEach(button => {
       button.addEventListener("click", () => {
-        showView(button.dataset.view);
+        const viewId = button.dataset.view;
+
+        if (viewId === "code-view") {
+          openCodeLab();
+          return;
+        }
+
+        showView(viewId);
       });
     });
 
@@ -59,6 +69,7 @@
     if (!container) return;
 
     const message = document.createElement("div");
+
     message.className = "message " +
       (type === "user" ? "user-message" : "assistant-message");
 
@@ -127,6 +138,7 @@
         "Não consegui enviar sua mensagem: " + error.message,
         "assistant"
       );
+
       console.error("Erro no chat:", error);
 
     } finally {
@@ -158,13 +170,16 @@
       setText("server-status", "Respondendo");
       setText("health-summary", "Servidor respondeu ao teste.");
       setText("system-status", "Servidor conectado");
+
       return true;
 
     } catch (error) {
       setText("server-status", "Falha na conexão");
       setText("health-summary", "Não foi possível confirmar o servidor.");
       setText("system-status", "Conexão não verificada");
+
       console.error("Falha no servidor:", error);
+
       return false;
     }
   }
@@ -186,6 +201,7 @@
 
     if (missing.length) {
       setText("interface-status", "Com falhas");
+
       return {
         ok: false,
         details: "Elementos ausentes: " + missing.join(", ")
@@ -281,6 +297,7 @@
       setText("system-status", "Erro detectado");
 
       const output = $("maintenance-result");
+
       if (output) {
         output.textContent =
           "Um erro foi detectado na interface. Consulte o registro técnico.";
