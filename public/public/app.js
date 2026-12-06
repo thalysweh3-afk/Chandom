@@ -148,6 +148,87 @@
     }
   }
 
+  // COMANDOS RÁPIDOS
+  function initializeQuickCommands() {
+    const chatForm = $("chat-form");
+    const input = $("message-input");
+
+    if (!chatForm || !input) return;
+
+    // Evita criar os comandos duas vezes.
+    if ($("marshall-quick-commands")) return;
+
+    const commands = [
+      {
+        label: "Manutenção",
+        message: "Marshall, abra a manutenção e faça um diagnóstico do sistema."
+      },
+      {
+        label: "Configuração",
+        message: "Marshall, abra minhas configurações."
+      },
+      {
+        label: "CODE LAB",
+        message: "Marshall, abra o CODE LAB."
+      },
+      {
+        label: "Analisar",
+        message: "Marshall, analise o projeto Chandom e apresente os problemas encontrados."
+      },
+      {
+        label: "Corrigir",
+        message: "Marshall, investigue os problemas encontrados, planeje as correções, implemente e teste cada alteração. Preserve os backups."
+      }
+    ];
+
+    const panel = document.createElement("div");
+    panel.id = "marshall-quick-commands";
+
+    panel.style.cssText = `
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 5px 2px 9px;
+      margin-bottom: 5px;
+      scrollbar-width: thin;
+      -webkit-overflow-scrolling: touch;
+    `;
+
+    commands.forEach(command => {
+      const button = document.createElement("button");
+
+      button.type = "button";
+      button.textContent = command.label;
+      button.style.cssText = `
+        flex: 0 0 auto;
+        white-space: nowrap;
+        border: 1px solid rgba(168, 121, 255, 0.35);
+        border-radius: 8px;
+        padding: 7px 10px;
+        background: rgba(120, 65, 190, 0.16);
+        color: #d9c1ff;
+        font-size: 12px;
+        cursor: pointer;
+      `;
+
+      button.addEventListener("click", () => {
+        if (state.busy) return;
+
+        input.value = command.message;
+
+        // Envia automaticamente, sem precisar apertar Enter.
+        sendMessage({
+          preventDefault() {}
+        });
+      });
+
+      panel.appendChild(button);
+    });
+
+    chatForm.parentNode.insertBefore(panel, chatForm);
+  }
+
   async function checkServer() {
     setText("server-status", "Verificando...");
     setText("health-summary", "Consultando servidor...");
@@ -317,6 +398,7 @@
 
     initializeNavigation();
     initializeEvents();
+    initializeQuickCommands();
     initializeErrorMonitoring();
 
     setText("interface-status", "Interface carregada");
